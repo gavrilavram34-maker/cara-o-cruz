@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Cara o Cruz" />
+  <meta name="application-name" content="Cara o Cruz" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Aplicación móvil instalable para tirar una moneda 3D con sonido, vibración y modo sin internet." />
+  <title>Cara o Cruz 3D — Offline PWA</title>
+  <style>
+    :root {
+      --bg-top: #0f172a;
+      --bg-bottom: #020617;
+      --surface: rgba(30, 41, 59, 0.72);
+      --surface-border: rgba(148, 163, 184, 0.16);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --gold-1: #fde047;
+      --gold-2: #eab308;
+      --gold-3: #a16207;
+      --silver-1: #f1f5f9;
+      --silver-2: #94a3b8;
+      --silver-3: #475569;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 50% 25%, #1e293b 0%, var(--bg-top) 48%, var(--bg-bottom) 100%);
+      color: var(--text-main);
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 460px;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top, 12px) + 10px) 18px calc(env(safe-area-inset-bottom, 14px) + 14px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--surface-border);
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+      flex-shrink: 0;
+    }
+
+    .status-pill.offline .status-dot {
+      background: var(--warn);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      color: var(--text-main);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn.active {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.16);
+      color: #bae6fd;
+    }
+
+    .icon-btn.install-highlight {
+      border-color: rgba(250, 204, 21, 0.55);
+      background: rgba(250, 204, 21, 0.14);
+      color: #fef08a;
+    }
+
+    .result-banner {
+      text-align: center;
+      min-height: 54px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .result-label {
+      font-size: 1.95rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+    }
+
+    .result-label.cara {
+      background: linear-gradient(180deg, #fef08a 0%, #eab308 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 16px rgba(234, 179, 8, 0.35));
+    }
+
+    .result-label.cruz {
+      background: linear-gradient(180deg, #ffffff 0%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 16px rgba(148, 163, 184, 0.3));
+    }
+
+    .result-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      perspective: 1100px;
+      min-height: 225px;
+    }
+
+    .coin-wrapper {
+      width: 196px;
+      height: 196px;
+      position: relative;
+      cursor: pointer;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .coin {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .coin-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        inset 0 0 0 6px rgba(255, 255, 255, 0.32),
+        inset 0 0 24px rgba(0, 0, 0, 0.32),
+        0 16px 32px rgba(0, 0, 0, 0.52);
+    }
+
+    .coin-face.front {
+      background: conic-gradient(
+        from 35deg,
+        var(--gold-2),
+        var(--gold-1),
+        var(--gold-3),
+        var(--gold-1),
+        var(--gold-2),
+        var(--gold-3),
+        var(--gold-2)
+      );
+      border: 5px solid #fef08a;
+    }
+
+    .coin-face.back {
+      transform: rotateY(180deg);
+      background: conic-gradient(
+        from 35deg,
+        var(--silver-2),
+        var(--silver-1),
+        var(--silver-3),
+        var(--silver-1),
+        var(--silver-2),
+        var(--silver-3),
+        var(--silver-2)
+      );
+      border: 5px solid #f8fafc;
+    }
+
+    .coin-inner {
+      width: 82%;
+      height: 82%;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .front .coin-inner {
+      background: radial-gradient(circle at 32% 28%, #fef08a 0%, #eab308 58%, #a16207 100%);
+      border: 2px dashed rgba(113, 63, 18, 0.55);
+      color: #422006;
+    }
+
+    .back .coin-inner {
+      background: radial-gradient(circle at 32% 28%, #ffffff 0%, #cbd5e1 58%, #64748b 100%);
+      border: 2px dashed rgba(30, 41, 59, 0.45);
+      color: #0f172a;
+    }
+
+    .coin-word {
+      font-size: 1.28rem;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      margin-top: 4px;
+    }
+
+    .coin-shadow {
+      width: 145px;
+      height: 20px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0) 72%);
+      margin-top: 22px;
+      will-change: transform, opacity;
+    }
+
+    .stats-card {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 20px;
+      padding: 12px 14px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      text-align: center;
+    }
+
+    .stat-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-name {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .stat-val {
+      font-size: 1.3rem;
+      font-weight: 800;
+    }
+
+    .stat-val.gold { color: #facc15; }
+    .stat-val.silver { color: #e2e8f0; }
+
+    .stat-divider {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      padding: 0 10px;
+    }
+
+    .ratio-bar {
+      width: 100%;
+      height: 7px;
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .ratio-fill-cara {
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, #eab308, #fde047);
+      transition: width 0.35s ease;
+    }
+
+    .history-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 26px;
+    }
+
+    .history-chips {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow: hidden;
+    }
+
+    .chip {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-size: 0.68rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .chip.cara {
+      background: rgba(250, 204, 21, 0.2);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      color: #fef08a;
+    }
+
+    .chip.cruz {
+      background: rgba(226, 232, 240, 0.16);
+      border: 1px solid rgba(226, 232, 240, 0.45);
+      color: #f8fafc;
+    }
+
+    .reset-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 8px;
+    }
+
+    .reset-btn:active {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+    }
+
+    .toss-btn {
+      width: 100%;
+      border: none;
+      border-radius: 18px;
+      padding: 16px 20px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #0f172a;
+      background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+      box-shadow: 0 10px 26px rgba(245, 158, 11, 0.35);
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    .toss-btn:active {
+      transform: scale(0.97);
+    }
+
+    .toss-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: #1e293b;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .close-btn {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--surface-border);
+      color: var(--text-main);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .install-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .step-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--surface-border);
+      border-radius: 14px;
+      padding: 11px 13px;
+    }
+
+    .step-box strong {
+      color: #f8fafc;
+      display: block;
+      margin-bottom: 3px;
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" fill="#facc15" stroke="#fef08a" stroke-width="2"/>
+            <path d="M12 7v10M9 10h6" stroke="#713f12" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Cara o Cruz</span>
+        </div>
+        <div class="status-row">
+          <span class="status-pill" id="netPill">
+            <span class="status-dot"></span>
+            <span id="netText">Listo sin internet</span>
+          </span>
+          <span class="status-pill" id="installedBadge" style="display:none;">App instalada</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn install-highlight" id="installBtn" type="button" aria-label="Instalar aplicación">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span id="installBtnLabel">Instalar</span>
+        </button>
+
+        <button class="icon-btn" id="shakeBtn" type="button" aria-label="Activar agitado">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="2" width="12" height="20" rx="2"/>
+            <path d="M2 8l2 2-2 2M22 8l-2 2 2 2"/>
+          </svg>
+        </button>
+
+        <button class="icon-btn active" id="soundBtn" type="button" aria-label="Activar o silenciar sonido">
+          <svg id="soundIconOn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          </svg>
+          <svg id="soundIconOff" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="result-banner" aria-live="polite">
+      <div class="result-label" id="resultText">¿Cara o Cruz?</div>
+      <div class="result-sub" id="resultSub">Toca la moneda, pulsa el botón o agita el móvil</div>
+    </section>
+
+    <section class="stage">
+      <div class="coin-wrapper" id="coinWrapper" role="button" tabindex="0" aria-label="Tirar moneda">
+        <div class="coin" id="coin">
+          <div class="coin-face front">
+            <div class="coin-inner">
+              <svg width="60" height="60" viewBox="0 0 64 64" fill="none">
+                <path d="M12 44L17 20L32 32L47 20L52 44H12Z" fill="#713f12" stroke="#422006" stroke-width="2.5" stroke-linejoin="round"/>
+                <circle cx="17" cy="17" r="3" fill="#422006"/>
+                <circle cx="32" cy="13" r="3.5" fill="#422006"/>
+                <circle cx="47" cy="17" r="3" fill="#422006"/>
+                <rect x="12" y="47" width="40" height="4" rx="2" fill="#422006"/>
+              </svg>
+              <span class="coin-word">CARA</span>
+            </div>
+          </div>
+
+          <div class="coin-face back">
+            <div class="coin-inner">
+              <svg width="60" height="60" viewBox="0 0 64 64" fill="none">
+                <path d="M32 10L37.5 26.5L54 32L37.5 37.5L32 54L26.5 37.5L10 32L26.5 26.5L32 10Z" fill="#1e293b" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"/>
+                <circle cx="32" cy="32" r="5" fill="#f8fafc"/>
+              </svg>
+              <span class="coin-word">CRUZ</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="coin-shadow" id="coinShadow"></div>
+    </section>
+
+    <section class="stats-card">
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="stat-name">Cara</span>
+          <span class="stat-val gold" id="caraCount">0</span>
+        </div>
+        <div class="stat-divider" id="totalLabel">0 tiradas</div>
+        <div class="stat-box">
+          <span class="stat-name">Cruz</span>
+          <span class="stat-val silver" id="cruzCount">0</span>
+        </div>
+      </div>
+
+      <div class="ratio-bar" title="Porcentaje Cara vs Cruz">
+        <div class="ratio-fill-cara" id="ratioFill"></div>
+      </div>
+
+      <div class="history-row">
+        <div class="history-chips" id="historyChips">
+          <span style="font-size:0.74rem;color:var(--text-muted)">Historial vacío</span>
+        </div>
+        <button class="reset-btn" id="resetBtn" type="button">Reiniciar</button>
+      </div>
+    </section>
+
+    <button class="toss-btn" id="tossBtn" type="button">Tirar Moneda</button>
+  </main>
+
+  <div class="modal-backdrop" id="installModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="modalTitle">Instalar app sin internet</div>
+        <button class="close-btn" id="closeModalBtn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="install-steps">
+        <div class="step-box" id="nativePromptBox" style="display:none;">
+          <strong>Instalación directa disponible</strong>
+          Tu navegador permite instalar esta aplicación directamente en la pantalla de inicio para usarla sin conexión.
+          <div style="margin-top:10px;">
+            <button class="toss-btn" id="confirmNativeInstall" type="button" style="padding:11px 14px;font-size:0.9rem;">Instalar ahora</button>
+          </div>
+        </div>
+        <div class="step-box">
+          <strong>En Android (Chrome / Edge / Brave):</strong>
+          Toca el menú de los 3 puntos arriba a la derecha y selecciona <em>«Instalar aplicación»</em> o <em>«Añadir a pantalla de inicio»</em>.
+        </div>
+        <div class="step-box">
+          <strong>En iPhone / iPad (Safari):</strong>
+          Toca el botón <em>Compartir</em> (cuadrado con flecha hacia arriba) en la barra inferior y elige <em>«Añadir a pantalla de inicio»</em>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="112" fill="#0f172a"/>
+        <circle cx="256" cy="256" r="184" fill="#eab308" stroke="#fef08a" stroke-width="18"/>
+        <circle cx="256" cy="256" r="144" fill="none" stroke="#713f12" stroke-width="8" stroke-dasharray="16 12"/>
+        <path d="M168 312L192 204L256 256L320 204L344 312H168Z" fill="#422006"/>
+        <rect x="168" y="328" width="176" height="18" rx="9" fill="#422006"/>
+      </svg>`;
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+      const manifestData = {
+        name: 'Cara o Cruz 3D',
+        short_name: 'Cara o Cruz',
+        description: 'Tira una moneda 3D realista sin necesidad de conexión a internet.',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#0f172a',
+        theme_color: '#0f172a',
+        icons: [
+          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(manifestLink);
+
+      const appleIcon = document.createElement('link');
+      appleIcon.rel = 'apple-touch-icon';
+      appleIcon.href = iconUrl;
+      document.head.appendChild(appleIcon);
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+        const swCode = `
+          const CACHE_NAME = 'cara-cruz-offline-v1';
+          self.addEventListener('install', (event) => {
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+            );
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(
+              caches.keys().then((keys) =>
+                Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+              )
+            );
+            self.clients.claim();
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              caches.match(event.request).then((cached) => {
+                if (cached) return cached;
+                return fetch(event.request).then((response) => {
+                  if (response && response.status === 200) {
+                    const copy = response.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                  }
+                  return response;
+                }).catch(() => caches.match('./'));
+              })
+            );
+          });
+        `;
+        try {
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        } catch (e) {}
+      }
+
+      let deferredPrompt = null;
+      const installBtn = document.getElementById('installBtn');
+      const installBtnLabel = document.getElementById('installBtnLabel');
+      const installedBadge = document.getElementById('installedBadge');
+      const installModal = document.getElementById('installModal');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+      const nativePromptBox = document.getElementById('nativePromptBox');
+      const confirmNativeInstall = document.getElementById('confirmNativeInstall');
+      const netPill = document.getElementById('netPill');
+      const netText = document.getElementById('netText');
+
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone) {
+        installBtn.style.display = 'none';
+        installedBadge.style.display = 'inline-flex';
+      }
+
+      function updateNetworkUI() {
+        if (navigator.onLine) {
+          netPill.classList.remove('offline');
+          netText.textContent = 'Caché offline lista';
+        } else {
+          netPill.classList.add('offline');
+          netText.textContent = 'Modo sin internet';
+        }
+      }
+      window.addEventListener('online', updateNetworkUI);
+      window.addEventListener('offline', updateNetworkUI);
+      updateNetworkUI();
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        installBtnLabel.textContent = 'Instalar app';
+        nativePromptBox.style.display = 'block';
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredPrompt = null;
+        installBtn.style.display = 'none';
+        installedBadge.style.display = 'inline-flex';
+        installModal.classList.remove('open');
+      });
+
+      installBtn.addEventListener('click', async () => {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          const choice = await deferredPrompt.userChoice;
+          if (choice.outcome === 'accepted') {
+            deferredPrompt = null;
+          }
+        } else {
+          installModal.classList.add('open');
+        }
+      });
+
+      confirmNativeInstall.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        installModal.classList.remove('open');
+      });
+
+      closeModalBtn.addEventListener('click', () => installModal.classList.remove('open'));
+      installModal.addEventListener('click', (e) => {
+        if (e.target === installModal) installModal.classList.remove('open');
+      });
+
+      const STORAGE_KEY = 'cara_cruz_pwa_state_v1';
+      let state = {
+        caraCount: 0,
+        cruzCount: 0,
+        history: [],
+        soundEnabled: true,
+        shakeEnabled: true,
+        currentAngle: 0
+      };
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved && typeof saved === 'object') {
+          state = { ...state, ...saved };
+        }
+      } catch (e) {}
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      const coin = document.getElementById('coin');
+      const coinWrapper = document.getElementById('coinWrapper');
+      const coinShadow = document.getElementById('coinShadow');
+      const tossBtn = document.getElementById('tossBtn');
+      const resultText = document.getElementById('resultText');
+      const resultSub = document.getElementById('resultSub');
+      const caraCountEl = document.getElementById('caraCount');
+      const cruzCountEl = document.getElementById('cruzCount');
+      const totalLabelEl = document.getElementById('totalLabel');
+      const ratioFillEl = document.getElementById('ratioFill');
+      const historyChipsEl = document.getElementById('historyChips');
+      const resetBtn = document.getElementById('resetBtn');
+      const soundBtn = document.getElementById('soundBtn');
+      const soundIconOn = document.getElementById('soundIconOn');
+      const soundIconOff = document.getElementById('soundIconOff');
+      const shakeBtn = document.getElementById('shakeBtn');
+
+      let isFlipping = false;
+      let audioCtx = null;
+
+      function getAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      }
+
+      function playCoinFlipSound() {
+        if (!state.soundEnabled) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const freqs = [2450, 3680, 5120];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now);
+          osc.frequency.exponentialRampToValueAtTime(f * 1.18, now + 0.14);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.11 / (idx + 1), now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        });
+      }
+
+      function playCoinLandSound() {
+        if (!state.soundEnabled) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [0, 0.075].forEach((offset, hit) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(hit === 0 ? 1850 : 2300, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(920, now + offset + 0.09);
+          gain.gain.setValueAtTime(hit === 0 ? 0.16 : 0.08, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.11);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.12);
+        });
+      }
+
+      function vibrate(pattern) {
+        if (navigator.vibrate) navigator.vibrate(pattern);
+      }
+
+      function getCryptoRandomBit() {
+        if (window.crypto && window.crypto.getRandomValues) {
+          const arr = new Uint32Array(1);
+          window.crypto.getRandomValues(arr);
+          return arr[0] % 2;
+        }
+        return Math.random() < 0.5 ? 0 : 1;
+      }
+
+      function renderUI() {
+        coin.style.transform = `rotateY(${state.currentAngle}deg)`;
+        caraCountEl.textContent = state.caraCount;
+        cruzCountEl.textContent = state.cruzCount;
+        const total = state.caraCount + state.cruzCount;
+        totalLabelEl.textContent = `${total} ${total === 1 ? 'tirada' : 'tiradas'}`;
+
+        const caraPct = total === 0 ? 50 : Math.round((state.caraCount / total) * 100);
+        ratioFillEl.style.width = `${caraPct}%`;
+
+        if (state.history.length === 0) {
+          historyChipsEl.innerHTML = '<span style="font-size:0.74rem;color:var(--text-muted)">Historial vacío</span>';
+        } else {
+          historyChipsEl.innerHTML = state.history
+            .map(item => `<span class="chip ${item === 'CARA' ? 'cara' : 'cruz'}">${item === 'CARA' ? 'CA' : 'CR'}</span>`)
+            .join('');
+        }
+
+        soundBtn.classList.toggle('active', state.soundEnabled);
+        soundIconOn.style.display = state.soundEnabled ? 'block' : 'none';
+        soundIconOff.style.display = state.soundEnabled ? 'none' : 'block';
+        shakeBtn.classList.toggle('active', state.shakeEnabled);
+      }
+
+      function tossCoin() {
+        if (isFlipping) return;
+        isFlipping = true;
+        tossBtn.disabled = true;
+
+        playCoinFlipSound();
+        vibrate(25);
+
+        resultText.className = 'result-label';
+        resultText.textContent = 'Girando...';
+        resultSub.textContent = 'En el aire';
+
+        const isCruz = getCryptoRandomBit() === 1;
+        const outcome = isCruz ? 'CRUZ' : 'CARA';
+
+        const baseSpins = (5 + Math.floor(Math.random() * 3)) * 360;
+        const targetMod = isCruz ? 180 : 0;
+        const currentMod = ((state.currentAngle % 360) + 360) % 360;
+        const deltaToTarget = (targetMod - currentMod + 360) % 360;
+        const startAngle = state.currentAngle;
+        const endAngle = startAngle + baseSpins + deltaToTarget;
+
+        const duration = 1350;
+        const startTime = performance.now();
+
+        function animate(now) {
+          const elapsed = now - startTime;
+          const t = Math.min(elapsed / duration, 1);
+          const easeOut = 1 - Math.pow(1 - t, 3);
+
+          const angle = startAngle + (endAngle - startAngle) * easeOut;
+          const jumpHeight = Math.sin(t * Math.PI) * 135;
+          const scale = 1 + Math.sin(t * Math.PI) * 0.24;
+
+          coinWrapper.style.transform = `translateY(${-jumpHeight}px) scale(${scale})`;
+          coin.style.transform = `rotateY(${angle}deg)`;
+
+          const shadowScale = 1 - Math.sin(t * Math.PI) * 0.45;
+          const shadowOpacity = 1 - Math.sin(t * Math.PI) * 0.55;
+          coinShadow.style.transform = `scale(${shadowScale})`;
+          coinShadow.style.opacity = shadowOpacity;
+
+          if (t < 1) {
+            requestAnimationFrame(animate);
+          } else {
+            state.currentAngle = endAngle;
+            coinWrapper.style.transform = 'translateY(0px) scale(1)';
+            coin.style.transform = `rotateY(${state.currentAngle}deg)`;
+            coinShadow.style.transform = 'scale(1)';
+            coinShadow.style.opacity = '1';
+
+            playCoinLandSound();
+            vibrate([35, 30, 20]);
+
+            if (outcome === 'CARA') {
+              state.caraCount++;
+              resultText.className = 'result-label cara';
+            } else {
+              state.cruzCount++;
+              resultText.className = 'result-label cruz';
+            }
+
+            resultText.textContent = outcome;
+            resultSub.textContent = 'Toca o agita para volver a tirar';
+
+            state.history.unshift(outcome);
+            if (state.history.length > 12) state.history.pop();
+
+            saveState();
+            renderUI();
+            isFlipping = false;
+            tossBtn.disabled = false;
+          }
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      tossBtn.addEventListener('click', tossCoin);
+      coinWrapper.addEventListener('click', tossCoin);
+      coinWrapper.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          tossCoin();
+        }
+      });
+
+      soundBtn.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        if (state.soundEnabled) getAudioContext();
+        saveState();
+        renderUI();
+      });
+
+      resetBtn.addEventListener('click', () => {
+        if (isFlipping) return;
+        state.caraCount = 0;
+        state.cruzCount = 0;
+        state.history = [];
+        saveState();
+        renderUI();
+        resultText.className = 'result-label';
+        resultText.textContent = '¿Cara o Cruz?';
+        resultSub.textContent = 'Estadísticas reiniciadas';
+      });
+
+      let lastShakeTime = 0;
+      function handleMotion(event) {
+        if (!state.shakeEnabled || isFlipping) return;
+        const acc = event.accelerationIncludingGravity || event.acceleration;
+        if (!acc) return;
+        const totalAcc = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
+        if (totalAcc > 23) {
+          const now = Date.now();
+          if (now - lastShakeTime > 1500) {
+            lastShakeTime = now;
+            tossCoin();
+          }
+        }
+      }
+
+      shakeBtn.addEventListener('click', async () => {
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          try {
+            const response = await DeviceMotionEvent.requestPermission();
+            if (response === 'granted') {
+              state.shakeEnabled = true;
+              window.addEventListener('devicemotion', handleMotion);
+              resultSub.textContent = '¡Sensor de agitado activado!';
+            } else {
+              state.shakeEnabled = false;
+              resultSub.textContent = 'Permiso de movimiento denegado';
+            }
+          } catch (err) {
+            state.shakeEnabled = false;
+          }
+        } else {
+          state.shakeEnabled = !state.shakeEnabled;
+          resultSub.textContent = state.shakeEnabled ? 'Agitado activado' : 'Agitado desactivado';
+        }
+        saveState();
+        renderUI();
+      });
+
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') {
+        window.addEventListener('devicemotion', handleMotion);
+      }
+
+      renderUI();
+    })();
+  </script>
+</body>
+</html>
